@@ -59,6 +59,44 @@ __NAV_ITEMS__
 
 
 __SECTIONS__
+
+  <!-- Explanations, shown under every tab (as on the Linagora ASR leaderboard) -->
+  <div class="note-groups muted" id="notes">
+    <div><h3>Tasks (tabs)</h3><ul>
+      <li><b>ASR</b> (automatic speech recognition): transcribing speech, on read speech (FLEURS, Common Voice), parliament speeches (VoxPopuli), talks (mTEDx), meetings (SUMM-RE) and web videos (YouTubeFr).</li>
+      <li><b>AST</b> (automatic speech translation): translating speech into text in another language, on mTEDx talks (French to English and Spanish, Spanish to French and Italian).</li>
+      <li><b>QA</b> (spoken question answering): answering a question asked in the audio, or a question about what is said in it (instructions, conversations, phone calls). Spoken math questions are in this tab, not in the Overview.</li>
+      <li><b>Others</b>: recognizing the emotion, gender or age of the speaker, identifying the spoken language, summarizing a dialogue, telling who speaks when (diarization), and finding a word in time (temporal localization, not selected at first).</li>
+      <li><b>Music</b> and <b>Sound</b>: answering questions about a music clip or an audio clip (non-speech sounds), and describing it (captioning).</li>
+    </ul></div>
+    <div><h3>Metrics</h3><ul>
+      <li><b>WER</b> (word error rate), in %, lower is better: the words substituted, deleted and inserted, over the number of words of the reference. References and transcriptions are normalized in the same way before they are compared (lowercase, punctuation removed, numbers written in words). The errors of each segment are capped at 100%, so that a hallucination (e.g. a phrase repeated in a loop) does not weigh on the whole test set.</li>
+      <li><b>METEOR</b>, in %, higher is better: overlap between the translation and its reference, matching words also by their stem (and, in English, their synonyms), and taking word order into account. More reliable than BLEU on single sentences, it is the one used for AST in the Overview.</li>
+      <li><b>BLEU</b>, from 0 to 100, higher is better: overlap of the word sequences (1 to 4 words) of the translation and its reference. Shown in the AST tab.</li>
+      <li><b>FLOW_JUDGE</b>, from 20 to 100, higher is better: an LLM judge (<a href="https://huggingface.co/flowaicom/Flow-Judge-v0.1">Flow-Judge v0.1</a>) grades each answer against the reference answer from 1 to 5; the mean grade is multiplied by 20. For some test sets, the answer is graded as correct or not (0 or 100).</li>
+      <li><b>LABEL_MATCH</b>, in %: share of correct answers on classification tasks (emotion, gender, age, language). The first known label named in the answer is compared with the reference, without an LLM judge.</li>
+      <li><b>ACC</b>, in %: share of exact answers (spoken math questions). <b>TEMPORAL_REGEX</b>, from 0 to 100: match of the times or words given for the temporal localization tasks.</li>
+    </ul></div>
+    <div><h3>Aggregates</h3><ul>
+      <li>Each score column of the Overview is the mean of its test sets (for Others, Music and Sound: the mean of their tasks). The Arabic ASR test sets are not in the mean of the ASR column.</li>
+      <li><b>Min-Max</b>: in each column, the scores are rescaled from 0 (worst of the shown models) to 1 (best), then averaged over the columns. Higher is better.</li>
+      <li><b>Z-Score</b>: in each column, the scores are centered on their mean and divided by their standard deviation over the shown models, then averaged over the columns. Higher is better; 0 is an average model.</li>
+      <li><b>Avg Rank</b>: mean of the ranks of the model in each column (1 = best). Lower is better. Unlike the two others, a column with large gaps between the models does not weigh more.</li>
+      <li><b>Average</b> (task tabs): mean of the scores on the selected test sets.</li>
+      <li>All of them are computed again when languages, test sets (Datasets) or models are selected or unselected.</li>
+    </ul></div>
+    <div><h3>Table and chart</h3><ul>
+      <li>Click a column header to sort the table: best first, smallest first for Size. The chart under the table shows the sorted column vs the model size; the models of the best trade-off (no other model is both smaller and better) are in color.</li>
+      <li><b>Colors</b>: the 1st and 2nd (blue), the second to last and last (orange) of each column, among the shown models. <b>-</b>: not evaluated.</li>
+      <li>Hover over a score for its rank, its 95% confidence interval and its detail (test sets, languages). <b>±</b> under the scores: half-width of the 95% confidence interval (Confidence intervals: Yes). The <b>+</b> of a column shows its detail as columns.</li>
+      <li><b>Size</b> (parameters), <b>Languages</b> and <b>License</b> come from the model cards. Languages: their list, with their number beyond 5; beyond 8, <i>multilingual</i> and their number (hover over it for the list); "…" when the card gives no complete list.</li>
+      <li>Model names are shortened (full name on hover). They can be renamed (display only) with ✎ in the Models menu.</li>
+    </ul></div>
+    <div><h3>Data</h3><ul>
+      <li>Up to 500 segments of 1 to 30 s per ASR test set, and up to 250 samples per test set for the other tasks. Most of the test sets are published in the <a href="https://huggingface.co/datasets/OpenLLM-France/Luciole-Audio-Evaluation-Dataset">Luciole Audio Evaluation Dataset</a>, with their sources and licenses.</li>
+      <li><b>Arabic</b> is not selected at first (not all the models support it), nor some test sets (Datasets menu: Default).</li>
+    </ul></div>
+  </div>
 </main>
 <div id="celltip"></div>
 <script type="application/json" id="report-data">__REPORT_DATA__</script>

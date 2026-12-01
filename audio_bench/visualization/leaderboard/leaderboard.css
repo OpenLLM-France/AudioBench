@@ -213,3 +213,8 @@ th.sortable .metric-tip { cursor: inherit; }  /* the metric stays in the tooltip
 .size-chart .dot:hover { stroke: var(--text); }
 .size-chart .legend { margin: 12px 0 0; }
 .swatch.front { background: var(--accent); border-radius: 50%; } .swatch.other { background: #a3a19b; border-radius: 50%; }
+
+/* Explanations at the bottom of the page, in columns with a title each (as on the Linagora ASR leaderboard) */
+.note-groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 20px 36px; margin-top: 40px; font-size: 14px; }
+.note-groups h3 { margin: 0; font-size: 15px; color: var(--text); }
+.note-groups ul { margin: 6px 0 0; padding-left: 18px; } .note-groups li { margin: 5px 0; }
