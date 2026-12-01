@@ -165,14 +165,6 @@
     askRename(td.parentNode.getAttribute('data-model'));
   });
 
-  document.getElementById('xp-rename-reset').addEventListener('click', function () {
-    if (!Object.keys(renames).length) return;
-    if (!window.confirm('Restore the original names for all experiments?')) return;
-    renames = {};
-    saveRenames();
-    applyRenames();
-  });
-
   function renderLeaf(container, modelName) {
     var li = document.createElement('li');
     var label = document.createElement('label');

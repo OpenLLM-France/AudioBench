@@ -190,3 +190,8 @@ thead { position: relative; z-index: 2; }  /* above the sticky rank column */
   .sticky-first thead tr:first-child > :nth-child(2), .sticky-first tbody td:nth-child(2) { position: static; box-shadow: none; }
   .sticky-first thead tr:first-child > :first-child, .sticky-first tbody td:first-child { box-shadow: inset -1px 0 0 var(--line); }
 }
+
+/* Sortable columns (table_engine.js), as on the Linagora ASR leaderboard: the sorted one in the accent color, with a "▲" */
+th.sortable { cursor: pointer; user-select: none; }
+th.sortable:hover, th[aria-sort="ascending"] { color: var(--accent); }
+th[aria-sort="ascending"]::before { content: "▲ "; font-size: 10px; }

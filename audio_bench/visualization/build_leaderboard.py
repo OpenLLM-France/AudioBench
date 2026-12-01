@@ -63,8 +63,13 @@ def _load_leaderboard_config(path):
                         for p, size in cfg.get("model_sizes") or []],
         "model_notes": [(re.compile(fill(p)), str(note))
                         for p, note in cfg.get("model_notes") or []],
+        "model_licenses": [(re.compile(fill(p)), str(lic))
+                           for p, lic in cfg.get("model_licenses") or []],
+        "model_languages": [(re.compile(fill(p)), [str(lang) for lang in langs])
+                            for p, langs in cfg.get("model_languages") or []],
         "hf_links": bool(cfg.get("hf_links")),
         "hidden_models": [re.compile(fill(p)) for p in cfg.get("hidden_models") or []],
+        "off_languages": [str(lang).upper() for lang in cfg.get("off_languages") or []],
     }
 
 
@@ -72,7 +77,8 @@ def use_leaderboard_config(path):
     """(Re)load the leaderboard config into the module-level settings below."""
     global _IGNORED_DATASETS, _AVG_EXCLUDED_TASK_LANGS, CONSORTIUM_NAME, \
         ONLY_SHOW_CONSORTIUM_MODELS, _IGNORED_MODEL_PATTERNS, _MODEL_NAME_CORRECTIONS, \
-        _MODEL_SIZE_OVERRIDES, _MODEL_NOTES, _ORGANIZATION_RENAMES, _HF_LINKS, _HIDDEN_MODELS
+        _MODEL_SIZE_OVERRIDES, _MODEL_NOTES, _ORGANIZATION_RENAMES, _HF_LINKS, _HIDDEN_MODELS, \
+        _MODEL_LICENSES, _MODEL_LANGUAGES, _OFF_LANGUAGES
     cfg = _load_leaderboard_config(path)
     _IGNORED_DATASETS = cfg["ignored_datasets"]
     _AVG_EXCLUDED_TASK_LANGS = cfg["avg_excluded_task_langs"]
@@ -82,6 +88,9 @@ def use_leaderboard_config(path):
     _MODEL_NAME_CORRECTIONS = cfg["model_renames"] | ONLY_SHOW_CONSORTIUM_MODELS
     _MODEL_SIZE_OVERRIDES = cfg["model_sizes"]
     _MODEL_NOTES = cfg["model_notes"]
+    _MODEL_LICENSES = cfg["model_licenses"]
+    _MODEL_LANGUAGES = cfg["model_languages"]
+    _OFF_LANGUAGES = cfg["off_languages"]
     _ORGANIZATION_RENAMES = cfg["organization_renames"]
     _HF_LINKS = cfg["hf_links"]
     _HIDDEN_MODELS = cfg["hidden_models"]
@@ -176,6 +185,14 @@ _TASK_METRIC_OVERRIDE = {
     "AST": "meteor",
 }
 
+# Metrics shown first when a task has several (the others follow alphabetically): METEOR, more
+# reliable than BLEU, is also the one of the AST column of the overview (_TASK_METRIC_OVERRIDE).
+_METRICS_FIRST = ["meteor"]
+
+
+def _metric_order(metric):
+    return (_METRICS_FIRST.index(metric) if metric in _METRICS_FIRST else len(_METRICS_FIRST), metric)
+
 # Task display name overrides (raw task field → display name).
 # Tasks not listed here use str.title() automatically.
 _TASK_DISPLAY = {
@@ -256,8 +273,9 @@ def _group_by_super_category(entries):
 
 # Language display order: listed languages come first in this order,
 # unlisted languages follow alphabetically, trailing languages come last.
-_LANG_ORDER_HEAD = ["FR", "EN"]
-_LANG_ORDER_TAIL = ["PT", "NL"]
+# Same order as the Linagora ASR leaderboard
+_LANG_ORDER_HEAD = ["EN", "FR", "DE", "IT", "ES", "PT", "NL", "AR"]
+_LANG_ORDER_TAIL = []
 
 
 def _lang_sort_key(lang: str):
@@ -777,6 +795,58 @@ def _extract_model_size(model_name):
     return f"{match.group(1)}B" if match else ""
 
 
+# Licenses as on the Linagora ASR leaderboard: displayed name, linked to their official text
+_LICENSE_TEXTS = {"apache-2.0": "Apache-2.0", "gemma": "Gemma"}
+_LICENSE_URLS = {
+    "apache-2.0": "https://www.apache.org/licenses/LICENSE-2.0",
+    "mit": "https://opensource.org/license/mit",
+    "cc-by-4.0": "https://creativecommons.org/licenses/by/4.0/",
+    "cc-by-nc-4.0": "https://creativecommons.org/licenses/by-nc/4.0/",
+    "openmdw-1.1": "https://openmdw.ai/license/1-1/",
+    "qwen-research": "https://huggingface.co/Qwen/Qwen2.5-Omni-3B/blob/main/LICENSE",
+    "NVIDIA OneWay Noncommercial": "https://huggingface.co/nvidia/audio-flamingo-3-hf#license--terms-of-use",
+    "gemma": "https://ai.google.dev/gemma/terms",
+}
+
+
+def _config_value(table, model_name):
+    """Value of the first (pattern, value) of *table* whose pattern matches *model_name*, or None."""
+    return next((value for pattern, value in table if pattern.search(model_name)), None)
+
+
+def _license_html(model_name):
+    """License of the weights of a model (config model_licenses), linked to its text; "—" when unknown."""
+    lic = _config_value(_MODEL_LICENSES, model_name)
+    if not lic:
+        return "—"
+    text = html.escape(_LICENSE_TEXTS.get(lic, lic.upper() if " " not in lic else lic))
+    url = _LICENSE_URLS.get(lic)
+    return f'<a href="{html.escape(url, quote=True)}" target="_blank" rel="noopener">{text}</a>' if url else text
+
+
+def _languages_td(model_name):
+    """Languages cell of a model (config model_languages), shown as on the Linagora ASR leaderboard:
+    their list, with their number beyond 5; beyond 8, "multilingual" and their number (list on hover).
+    A list ending with "…" is incomplete: shown with the ellipsis."""
+    langs = _config_value(_MODEL_LANGUAGES, model_name)
+    if not langs:
+        text, title = "—", "Not listed in the model card"
+    elif langs == ["multilingual"]:
+        text, title = "<i>multilingual</i>", "Multilingual according to the model card, without a list"
+    elif langs[-1] == "…":  # incomplete list (e.g. only the evaluated languages are documented)
+        known = langs[:-1]
+        text = html.escape(", ".join(known)) + ", …" + (f" ({len(known)}+)" if len(known) > 5 else "")
+        title = " ".join(known) + " … (incomplete: the full list is not documented)"
+    elif len(langs) == 1 and langs[0].endswith("+"):
+        text, title = f"<i>multilingual</i> ({html.escape(langs[0])})", f"{langs[0]} languages"
+    else:
+        joined = html.escape(", ".join(langs))
+        text = joined if len(langs) <= 5 else f"{joined} ({len(langs)})" if len(langs) <= 8 \
+            else f"<i>multilingual</i> ({len(langs)})"
+        title = " ".join(langs)
+    return f'<td class="left info wrap languages" title="{html.escape(title, quote=True)}">{text}</td>'
+
+
 def _most_common_metric(entries):
     """Return the most frequent metric_name among *entries*."""
     counts = defaultdict(int)
@@ -928,7 +998,7 @@ def _prepare_metric_data(entries):
     *ds_model_entry* maps dataset -> model -> full entry dict (for all_scores access).
     """
     by_metric = group_entries_by_metric(entries)
-    for metric, metric_entries in sorted(by_metric.items()):
+    for metric, metric_entries in sorted(by_metric.items(), key=lambda item: _metric_order(item[0])):
         ds_model_score = defaultdict(dict)
         ds_model_entry = defaultdict(dict)
         for e in metric_entries:
@@ -1458,7 +1528,8 @@ def _render_table(tbl_id, models, aggregates, columns):
     sep = ' class="section-start"'
     top = ['<th rowspan="2" class="left">#</th>', '<th rowspan="2" class="left">Model</th>',
            f'<th colspan="{len(aggregates)}"{sep}>Aggregation</th>']
-    bottom = [f"<th{sep if i == 0 else ''}>{_AGG_META[a]['label']}</th>" for i, a in enumerate(aggregates)]
+    bottom = [f'<th{sep if i == 0 else ""} data-sort="agg:{a}">{_AGG_META[a]["label"]}</th>'
+              for i, a in enumerate(aggregates)]
     # Score columns: same width, their names written on several lines when needed
     for i, (key, header, _, subs) in enumerate(columns):
         cls = ' class="score section-start"' if i == 0 else ' class="score"'
@@ -1469,7 +1540,10 @@ def _render_table(tbl_id, models, aggregates, columns):
             top += [f'<th rowspan="2" class="score lang-col" data-group="{grp}">{h}</th>' for h, _ in subs]
         else:
             top.append(f'<th rowspan="2"{cls}>{header}</th>')
-    top.append(f'<th rowspan="2"{sep}>Size<br><span class="sub">parameters</span></th>')
+    top.append(f'<th rowspan="2"{sep} data-sort="size" title="Number of parameters. Sort by size">'
+               'Size<br><span class="sub">parameters</span></th>')
+    top.append('<th rowspan="2" class="left" title="Languages supported according to the model card">Languages</th>')
+    top.append('<th rowspan="2" class="left" title="License of the weights">License</th>')
 
     lines = [f'<div class="scroll"><table class="ov-tbl sticky-first" id="{tbl_id}">',
              "<thead><tr>" + "".join(top) + "</tr><tr>" + "".join(bottom) + "</tr></thead>",
@@ -1483,7 +1557,13 @@ def _render_table(tbl_id, models, aggregates, columns):
             lines.append(td(cells.get(m), sep if i == 0 else ""))
             attrs = f' class="lang-col" data-group="{_slug(key)}"'
             lines += [td(sub_cells.get(m), attrs) for _, sub_cells in subs]
-        lines.append(f'<td class="info section-start">{_extract_model_size(m)}</td>')
+        size = _extract_model_size(m)
+        number = re.fullmatch(r"([\d.]+)\s*([BM])", size)
+        data_size = (f' data-size="{float(number.group(1)) * (1e9 if number.group(2) == "B" else 1e6):.0f}"'
+                     if number else "")
+        lines.append(f'<td class="info section-start"{data_size}>{size}</td>')
+        lines.append(_languages_td(m))
+        lines.append(f'<td class="left info">{_license_html(m)}</td>')
         lines.append("</tr>")
     lines.append("</tbody></table></div>")
     return lines
@@ -1599,7 +1679,7 @@ def plot_summary_tables(raw_entries, collector, category_override=None, subtitle
         sub_keys = sorted({e["dataset_name"] for e in agg_sub}, key=_lang_sort_key)
         has_dual = len(lang_keys) >= 2 and len(sub_keys) >= 2 and lang_keys != sub_keys
 
-        for metric in sorted({e["metric_name"] for e in agg_lang}):
+        for metric in sorted({e["metric_name"] for e in agg_lang}, key=_metric_order):
             if has_dual:
                 _build_dual_summary_tables(task, metric, task_raw,
                                            agg_lang, agg_sub, collector,
@@ -1889,6 +1969,7 @@ def build_html_report(collected_figures, output_path, default_off_datasets=(),
         "super_cats": [_super_category(k[0]) for k in _SYM_DATASETS],
         "off": list(default_off_datasets),
         "off_models": list(default_off_models),
+        "off_languages": _OFF_LANGUAGES,
         "colors": {**RANK_COLORS, "missing": MISSING_COLOR},
     }, separators=(",", ":")).replace("</", "<\\/")
     html = html.replace('__REPORT_DATA__', report_data)
@@ -1997,37 +2078,6 @@ def main():
                         table_aggregates=args.table_aggregates)
     plot_size_vs_performance(overview_plot_entries, collector,
                              figure_aggregates=args.figure_aggregates)
-
-    # --- Step 0b: Filtered overview (FR/EN, ASR/AST/QA only) ---
-    # For AST, include entries where source or target language is FR or EN
-    # (language field can be e.g. "fr-en", "es-fr", "en")
-    _allowed_sc = {"ASR", "AST", "QA"}
-    _fren = {"FR", "EN"}
-    def _lang_match(entry):
-        lang = (entry.get("language") or "").upper()
-        parts = lang.split("-")
-        return any(p in _fren for p in parts)
-
-    def _fren_core(e):
-        return _lang_match(e) and _super_category(e.get("task", "")) in _allowed_sc
-
-    filtered = [e for e in overview_entries if _fren_core(e)]
-    if filtered:
-        plot_overview_table(
-            filtered, collector,
-            title="Overview (FR/EN \u2014 ASR, AST, QA)",
-            table_id="overview-filtered-tbl",
-            allowed_super_cats=_allowed_sc,
-            table_aggregates=args.table_aggregates,
-        )
-        filtered_plot = [e for e in overview_plot_entries if _fren_core(e)]
-        if filtered_plot:
-            plot_size_vs_performance(
-                filtered_plot, collector,
-                category="Overview (FR/EN \u2014 ASR, AST, QA)",
-                allowed_super_cats=_allowed_sc,
-                figure_aggregates=args.figure_aggregates,
-            )
 
     # --- Steps 1+2: Super-category sections (violin plots + summary tables) ---
     for super_cat, task_map in _group_by_super_category(entries).items():

@@ -33,6 +33,42 @@ model_sizes:
   - ['^nvidia/NVIDIA-Nemotron-3\.5-Transcribe-30B-A4B', 33.7B]
   - ['^swiss-ai/Apertus-v1\.5-8B$', 8.9B]
 
+# License of the weights shown in the tables (regex on the model name -> license id of the
+# Hugging Face model card; the known ones are linked to their text).
+model_licenses:
+  - ['^OpenLLM-France/Luciole-', apache-2.0]
+  - ['^microsoft/Phi-4-multimodal-instruct$', mit]
+  - ['^nvidia/audio-flamingo-3-hf$', NVIDIA OneWay Noncommercial]
+  - ['^Qwen/Qwen2-Audio-7B-Instruct$', apache-2.0]
+  - ['^Qwen/Qwen2\.5-Omni-7B$', apache-2.0]
+  - ['^Qwen/Qwen2\.5-Omni-3B$', qwen-research]
+  - ['^Qwen/Qwen3-Omni-30B-A3B-Instruct$', apache-2.0]
+  - ['^mistralai/Voxtral-', apache-2.0]
+  - ['^google/gemma-4-', apache-2.0]
+  - ['^nvidia/NVIDIA-Nemotron-3\.5-Transcribe-30B-A4B', openmdw-1.1]
+  - ['^swiss-ai/Apertus-v1\.5-8B$', apache-2.0]
+
+# Languages supported according to the model card (regex on the model name -> language
+# codes; "N+" for a number only, "multilingual" when the card gives neither; a list ending with
+# "…" is incomplete). Audio languages when the card lists them apart from the text ones
+# (Phi-4-multimodal). Models whose card says nothing: left out (shown as "—").
+model_languages:
+  - ['^OpenLLM-France/Luciole-', [fr, en, de, es, it, pt, nl, ar]]
+  - ['^microsoft/Phi-4-multimodal-instruct$', [en, zh, de, fr, it, ja, es, pt]]
+  - ['^Qwen/Qwen3-Omni-30B-A3B-Instruct$', [en, zh, ko, ja, de, ru, it, fr, es, pt, ms, nl, id, tr, vi, yue, ar, ur]]
+  - ['^mistralai/Voxtral-', [en, fr, de, es, it, pt, nl, hi]]
+  - ['^google/gemma-4-', [35+]]
+  - ['^nvidia/NVIDIA-Nemotron-3\.5-Transcribe-30B-A4B', [cs, nl, en, fr, de, hi, it, ko, pl, pt, ru, sk, es, bg, hr, da, et, fi, hu, ja, lv, lt, ro, sl, sv, th, tr, uk, ar, bn, zh, el, he, id, mt, mr, tl, ta, te, vi]]
+  - ['^swiss-ai/Apertus-v1\.5-8B$', [multilingual]]
+  # Qwen blog (qwenlm.github.io/blog/qwen2-audio): "more than 8 languages and dialects, e.g. ..."
+  - ['^Qwen/Qwen2-Audio-7B-Instruct$', [zh, en, yue, fr, it, es, de, ja, …]]
+  # No list in the sources (model card, GitHub, arXiv 2503.20215): the languages of its evaluation
+  # (Common Voice 15 en/zh/yue/fr, CoVoST2 en-de/de-en/en-zh/zh-en), the list being incomplete
+  - ['^Qwen/Qwen2\.5-Omni-', [en, zh, yue, fr, de, …]]
+  # No claim in the sources: English ASR training sets only (arXiv 2507.08128), and "making AF3
+  # multi-lingual" left as future work in the paper
+  - ['^nvidia/audio-flamingo-3-hf$', [en]]
+
 # Note shown in small, in grey, under a model's name in the tables (regex on the
 # model name -> note). A " (note)" suffix of the name is then left out of it.
 model_notes:
@@ -45,3 +81,7 @@ hf_links: true
 # name); they can still be ticked back in the browser, and are left out of the
 # static figures. --show_all_models bypasses this list.
 hidden_models: []
+
+# Languages unselected by default in the report's language filter (they can be selected back
+# in the browser).
+off_languages: [AR]

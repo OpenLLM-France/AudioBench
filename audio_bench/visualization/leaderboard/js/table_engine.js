@@ -17,6 +17,7 @@
   var dsLangs = DATA.datasets.map(function (d) { return d[1].split('-'); });
   var langOn = {};
   dsLangs.forEach(function (ls) { ls.forEach(function (l) { langOn[l] = true; }); });
+  (DATA.off_languages || []).forEach(function (l) { if (l in langOn) langOn[l] = false; });  // config off_languages
   function langOk(i) { return dsLangs[i].some(function (l) { return langOn[l]; }); }
   function active(i) { return dsOn[i] && langOk(i); }
 
@@ -130,9 +131,45 @@
       Array.prototype.forEach.call(tbl.querySelectorAll('td[data-f]'), function (td) {
         (cols[td.cellIndex] = cols[td.cellIndex] || []).push(td);
       });
-      return { tbl: tbl, headers: headers, cols: cols,
-               agg: payload ? JSON.parse(payload.textContent) : null };
+      var t = { tbl: tbl, headers: headers, cols: cols, sort: null,  // sort: null = the first aggregate
+                agg: payload ? JSON.parse(payload.textContent) : null };
+      // Sortable columns (as on the Linagora ASR leaderboard): the aggregates (data-sort="agg:<name>"),
+      // the scores and Size (data-sort="size"); a click sorts the rows by the column, best first
+      // (smallest first for Size).
+      Object.keys(cols).forEach(function (ci) {
+        if (headers[ci]) headers[ci].setAttribute('data-sort', 'col:' + ci);
+      });
+      Array.prototype.forEach.call(tbl.querySelectorAll('th[data-sort]'), function (th) {
+        th.classList.add('sortable');
+        th.addEventListener('click', function (e) {
+          if (e.target.closest('button, a')) return;  // the [+] toggle, the link to the task tab
+          t.sort = th.getAttribute('data-sort');
+          refresh();
+        });
+      });
+      return t;
     });
+
+  // Sort key of a row (lower first), or null when the row has no value for the sorted column.
+  function sortKey(t, vals, tr) {
+    var s = t.sort || (t.agg && t.agg.aggs[0] ? 'agg:' + t.agg.aggs[0].name : null);
+    if (!s) return 0;
+    var m = tr.getAttribute('data-model');
+    if (s.indexOf('agg:') === 0) {
+      var name = s.slice(4), v = vals && vals[name];
+      if (!v || !(m in v)) return null;
+      var agg = t.agg.aggs.filter(function (a) { return a.name === name; })[0];
+      return agg.hib ? -v[m] : v[m];
+    }
+    if (s === 'size') {
+      var td = tr.querySelector('td[data-size]');
+      return td ? +td.getAttribute('data-size') : null;
+    }
+    var cell = tr.cells[+s.slice(4)];
+    if (!cell || !cell.hasAttribute('data-f')) return null;
+    var id = +cell.getAttribute('data-f'), x = value(id);
+    return x === null ? null : isAsc(id) ? x : -x;
+  }
 
   function rowOn(tr) { return !tr.classList.contains('xp-hidden'); }
 
@@ -228,25 +265,23 @@
     var on = {};
     trs.forEach(function (tr) { if (rowOn(tr)) on[tr.getAttribute('data-model')] = true; });
 
-    // 1. Aggregates + row order (by the first aggregate). Rows are sorted
-    // first, so that ties in the other aggregates are coloured in row order.
-    var vals = null;
+    // 1. Aggregates + row order (by the sorted column, the first aggregate by default). Rows are
+    // sorted first, so that ties in the other aggregates are coloured in row order.
+    var vals = t.agg ? computeAggs(t.agg, on) : null;
+    var keys = new Map();
+    trs.forEach(function (tr) { keys.set(tr, sortKey(t, vals, tr)); });
+    trs.sort(function (a, b) {
+      var ka = keys.get(a), kb = keys.get(b);
+      if ((ka === null) !== (kb === null)) return ka === null ? 1 : -1;
+      return ka === null ? 0 : ka - kb;
+    });
+    if (!trs.every(function (tr, i) { return body.rows[i] === tr; }))
+      trs.forEach(function (tr) { body.appendChild(tr); });
+    var sorted = t.sort || (t.agg && t.agg.aggs[0] ? 'agg:' + t.agg.aggs[0].name : '');
+    Array.prototype.forEach.call(t.tbl.querySelectorAll('th[data-sort]'), function (th) {
+      th.setAttribute('aria-sort', th.getAttribute('data-sort') === sorted ? 'ascending' : 'none');
+    });
     if (t.agg) {
-      vals = computeAggs(t.agg, on);
-      var first = t.agg.aggs[0];
-      if (first) {
-        var fv = vals[first.name];
-        trs.sort(function (a, b) {
-          var ma = a.getAttribute('data-model'), mb = b.getAttribute('data-model');
-          var ha = ma in fv, hb = mb in fv;
-          if (ha !== hb) return ha ? -1 : 1;
-          if (!ha) return 0;
-          var d = fv[ma] - fv[mb];
-          return first.hib ? -d : d;
-        });
-        var same = trs.every(function (tr, i) { return body.rows[i] === tr; });
-        if (!same) trs.forEach(function (tr) { body.appendChild(tr); });
-      }
       t.agg.aggs.forEach(function (agg) {
         var v = vals[agg.name];
         var ranked = trs.filter(function (tr) { return on[tr.getAttribute('data-model')] && tr.getAttribute('data-model') in v; })
@@ -321,14 +356,12 @@
     });
     t.tbl.classList.toggle('ds-empty-tbl', !anyCol);
 
-    // 5. Rank (#): position among the shown rows ranked by the first aggregate.
-    var first = t.agg && t.agg.aggs[0];
-    var fv = first ? vals[first.name] : null;
+    // 5. Rank (#): position among the shown rows, in the order of the sorted column.
     var rank = 0;
     trs.forEach(function (tr) {
       var td = tr.querySelector('td.rank');
       if (!td) return;
-      var shown = rowOn(tr) && rowHasData.get(tr) && (!fv || tr.getAttribute('data-model') in fv);
+      var shown = rowOn(tr) && rowHasData.get(tr) && keys.get(tr) !== null;
       td.textContent = shown ? ++rank : '';
     });
   }
@@ -373,9 +406,12 @@
 
   // Task -> language -> dataset. Tasks with a single language skip the
   // language level (their leaves read "LANG · dataset").
-  function langKey(l) {  // FR, EN first, like the tables
-    var i = ['FR', 'EN'].indexOf(l.split('-')[0]);
-    return (i === -1 ? '2' : '' + i) + l;
+  // Same order as the tables (_LANG_ORDER_HEAD) and the Linagora ASR leaderboard; a pair ("FR-EN")
+  // after its source language, the others last
+  var LANG_ORDER = ['EN', 'FR', 'DE', 'IT', 'ES', 'PT', 'NL', 'AR'];
+  function langKey(l) {
+    var i = LANG_ORDER.indexOf(l.split('-')[0]);
+    return (i === -1 ? 'Z' : String.fromCharCode(65 + i)) + l;
   }
 
   function groupNode(container, label, idxs) {  // returns the <ul> for children

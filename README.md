@@ -1,4 +1,4 @@
-<h1 align="center">AudioBench — OpenLLM-France</h1>
+# AudioBench (OpenLLM-France)
 
 <p align="center">
   <a href="https://openllm-france.github.io/AudioBench/"><img src="https://img.shields.io/badge/Leaderboard-live-1f6f78" alt="Leaderboard"></a>
@@ -6,9 +6,14 @@
   <a href="https://arxiv.org/abs/2406.16020"><img src="https://img.shields.io/badge/arXiv-2406.16020-b31b1b.svg" alt="AudioBench paper"></a>
 </p>
 
-Multi-task benchmark of audio language models (ASR, speech translation, spoken QA,
-audio/music understanding, speaker attributes…), focused on **French and English**, with
-additional results in German, Spanish, Italian, Dutch, Portuguese and Arabic.
+Toolkit to benchmark open-weight audio language models (speech-augmented LLMs) on many tasks: speech
+recognition (ASR), speech translation (AST), spoken question answering, paralinguistics (emotion,
+gender, age), music and sound understanding. The focus is on **French and English**, with additional
+results in German, Spanish, Italian, Dutch, Portuguese and Arabic.
+
+🏆 **[Open French-Centric Audio LLM Leaderboard](https://openllm-france.github.io/AudioBench/)**
+
+A suggestion, a question, or a competitive model to add? Please open an [issue on GitHub](https://github.com/OpenLLM-France/AudioBench/issues).
 
 This repository is OpenLLM-France's fork of [AudioBench](https://github.com/AudioLLMs/AudioBench)
 (Wang et al., NAACL 2025). It is used to evaluate the
@@ -21,8 +26,6 @@ This repository is OpenLLM-France's fork of [AudioBench](https://github.com/Audi
 - new metrics (label matching, temporal localization) and
   [Flow-Judge](https://huggingface.co/flowaicom/Flow-Judge-v0.1) as the default LLM judge;
 - YAML-driven runs and a static HTML leaderboard.
-
-🏆 **Leaderboard: <https://openllm-france.github.io/AudioBench/>**
 
 ## Contents
 
@@ -262,11 +265,22 @@ Other tools:
 
 ## Citation
 
-If you use this benchmark, please cite the [OpenLLM-France](https://huggingface.co/OpenLLM-France) /
-Luciole project and the individual source datasets you rely on (see the
-[Luciole Audio Evaluation Dataset card](https://huggingface.co/datasets/OpenLLM-France/Luciole-Audio-Evaluation-Dataset#datasets-and-licenses)).
+To cite this repository (benchmark toolkit and leaderboard):
 
-This benchmark builds on AudioBench; please cite it too:
+```bibtex
+@misc{audiobench_openllm_france,
+  author       = {Bert, Audran and Louradour, J{\'e}r{\^o}me and Naouara, Hedi},
+  title        = {{AudioBench (OpenLLM-France)}: an Open French-Centric Benchmark of Audio Language Models},
+  year         = {2026},
+  publisher    = {GitHub},
+  organization = {OpenLLM-France, LINAGORA},
+  howpublished = {\url{https://github.com/OpenLLM-France/AudioBench}},
+}
+```
+
+Please also cite the individual source datasets you rely on (see the
+[Luciole Audio Evaluation Dataset card](https://huggingface.co/datasets/OpenLLM-France/Luciole-Audio-Evaluation-Dataset#datasets-and-licenses)),
+and AudioBench, on which this benchmark builds:
 
 ```bibtex
 @article{wang2024audiobench,
