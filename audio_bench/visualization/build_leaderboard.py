@@ -1432,77 +1432,6 @@ _AGG_META = {
 }
 
 
-def plot_size_vs_performance(entries, collector, *, category="Overview",
-                             overview_data=None, figure_aggregates=None,
-                             allowed_super_cats=None):
-    """Scatter plot(s) of aggregate score vs model size.
-
-    Generates one figure per measure in *figure_aggregates*.
-    If *overview_data* is provided, reuses it instead of recomputing.
-    """
-    if figure_aggregates is None:
-        figure_aggregates = ["avg_rank"]
-
-    data = overview_data or _compute_overview_ranks(
-        entries, allowed_super_cats=allowed_super_cats)
-    if data is None:
-        return
-
-    all_models = data["all_models"]
-    color_map = _model_color_map(all_models)
-
-    for agg_name in figure_aggregates:
-        meta = _AGG_META[agg_name]
-        model_values = data[meta["key"]]
-        sentinel = meta["sentinel"]
-
-        xs, ys, labels = [], [], []
-        for m in all_models:
-            size_str = _extract_model_size(m)
-            if not size_str or model_values[m] == sentinel:
-                continue
-            xs.append(float(size_str.rstrip("B")))
-            ys.append(model_values[m])
-            labels.append(m)
-
-        if not xs:
-            continue
-
-        colors = [color_map.get(m, "#888") for m in labels]
-
-        fig = go.Figure()
-        fig.add_trace(go.Scatter(
-            x=xs, y=ys,
-            mode="markers+text",
-            text=labels,
-            textposition="top center",
-            textfont=dict(size=9),
-            marker=dict(size=12, color=colors, line=dict(width=1, color="#333")),
-            hovertemplate=f"%{{text}}<br>Size: %{{x}}B<br>{meta['label']}: %{{y:{meta['fmt']}}}<extra></extra>",
-        ))
-
-        fig.update_layout(
-            title_text=f"Performance ({meta['label']}) vs Model Size",
-            title_font_size=16,
-            xaxis_title="Model Size (B parameters)",
-            yaxis_title=meta["y_label"],
-            yaxis_autorange="reversed" if not meta["higher_is_better"] else None,
-            height=500,
-            width=800,
-            template="plotly_white",
-            font=dict(family="system-ui, sans-serif", color="#1d1d1b"),  # page palette
-            xaxis=dict(gridcolor="#e6e4df", linecolor="#e6e4df"),
-            yaxis=dict(gridcolor="#e6e4df", linecolor="#e6e4df"),
-        )
-
-        collector.append({
-            "category": category,
-            "chart_type": "table",
-            "metric": f"size_vs_perf_{agg_name}",
-            "raw_html": fig.to_html(full_html=False, include_plotlyjs=False),
-        })
-
-
 # ---------------------------------------------------------------------------
 # Plotting — Overview Table (all tasks × models)
 # ---------------------------------------------------------------------------
@@ -1563,7 +1492,7 @@ def _render_table(tbl_id, models, aggregates, columns):
                      if number else "")
         lines.append(f'<td class="info section-start"{data_size}>{size}</td>')
         lines.append(_languages_td(m))
-        lines.append(f'<td class="left info">{_license_html(m)}</td>')
+        lines.append(f'<td class="left info wrap">{_license_html(m)}</td>')
         lines.append("</tr>")
     lines.append("</tbody></table></div>")
     return lines
@@ -1626,8 +1555,7 @@ def plot_overview_table(entries, collector, *, title="Overview",
                      for m, v in data["task_disp_score"][task].items()}
         else:
             metric = data["task_metric"][task]
-            anchor = "cat-" + _slug("Tasks \u00b7 " + task)
-            header = _metric_header(f'<a href="#{anchor}">{task}</a>', metric)
+            header = _metric_header(task, metric)
             cells = {m: _score_cell(v, metric, m, _breakdown(m, parts))
                      for m, v in data["task_model_score"][task].items()}
         columns.append((task, header, cells, _sub_columns(parts)))
@@ -1839,8 +1767,8 @@ def _build_dual_summary_tables(task, metric, task_raw, agg_lang, agg_sub,
 # The page skeleton, its stylesheet and its scripts live in leaderboard/ as plain
 # files; build_html_report() inlines them so the report stays a single file.
 _LEADERBOARD_DIR = Path(__file__).parent / "leaderboard"
-_REPORT_SCRIPTS = ["tabs.js", "toggles.js", "tooltip.js", "experiment_filter.js", "table_engine.js", "png_export.js",
-                   "sticky_tables.js"]
+_REPORT_SCRIPTS = ["tabs.js", "toggles.js", "tooltip.js", "experiment_filter.js", "size_chart.js", "table_engine.js",
+                   "png_export.js", "sticky_tables.js"]
 
 
 def _last_commit_date(path):
@@ -1943,9 +1871,13 @@ def build_html_report(collected_figures, output_path, default_off_datasets=(),
                 if "raw_html" in it:
                     raw = _resolve_sym_tokens(it["raw_html"])
                     section_html += f'    <div class="figure-wrapper">{raw}</div>\n'
-                    # The colors of the ranks after the first table (as on the Linagora ASR leaderboard)
+                    # The colors of the ranks after the first table (as on the Linagora ASR leaderboard),
+                    # then the chart of its sorted column vs the model size (size_chart.js)
                     if it is tables[0]:
                         section_html += f'    {_rank_legend_html()}\n'
+                        table_id = re.search(r'<table class="ov-tbl[^"]*" id="([^"]+)"', raw)
+                        if table_id:
+                            section_html += f'    <div class="size-chart" data-table="{table_id.group(1)}"></div>\n'
                 else:
                     fig_counter += 1
                     div_id = f"fig-{fig_counter}"
@@ -2015,11 +1947,6 @@ def main():
         choices=AGGREGATE_MEASURES,
         help="Aggregate columns to show in the overview table",
     )
-    parser.add_argument(
-        "--figure_aggregates", nargs="+", default=["minmax"],
-        choices=AGGREGATE_MEASURES,
-        help="Aggregate measure(s) for the size-vs-performance figure(s)",
-    )
     args = parser.parse_args()
     use_leaderboard_config(args.config)
 
@@ -2071,13 +1998,10 @@ def main():
         return e.get("task", "").upper() != "MATH QUESTION ANSWERING"
 
     overview_entries = [e for e in entries if _not_math_qa(e)]
-    overview_plot_entries = [e for e in plot_entries if _not_math_qa(e)]
 
     # --- Step 0: Overview table (all tasks × models) ---
     plot_overview_table(overview_entries, collector,
                         table_aggregates=args.table_aggregates)
-    plot_size_vs_performance(overview_plot_entries, collector,
-                             figure_aggregates=args.figure_aggregates)
 
     # --- Steps 1+2: Super-category sections (violin plots + summary tables) ---
     for super_cat, task_map in _group_by_super_category(entries).items():

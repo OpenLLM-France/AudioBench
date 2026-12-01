@@ -364,6 +364,40 @@
       var shown = rowOn(tr) && rowHasData.get(tr) && keys.get(tr) !== null;
       td.textContent = shown ? ++rank : '';
     });
+
+    // 6. Chart of the sorted column vs the model size (size_chart.js), with the shown rows. Sorted
+    // by size: the chart keeps the first aggregate.
+    if (window.drawSizeChart) {
+      var col = sorted === 'size' && t.agg && t.agg.aggs[0] ? 'agg:' + t.agg.aggs[0].name : sorted;
+      var head = t.tbl.querySelector('th[data-sort="' + col + '"]');
+      var label = '';
+      if (head) {
+        var copy = head.cloneNode(true);
+        Array.prototype.forEach.call(copy.querySelectorAll('button'), function (b) { b.remove(); });
+        label = copy.textContent.replace(/\s+/g, ' ').trim();
+      }
+      var lowerBetter = null, points = [];
+      trs.forEach(function (tr) {
+        if (!rowOn(tr) || !rowHasData.get(tr)) return;
+        var sizeTd = tr.querySelector('td[data-size]'), y = null, m = tr.getAttribute('data-model');
+        if (col.indexOf('agg:') === 0) {
+          var name = col.slice(4), agg = t.agg.aggs.filter(function (a) { return a.name === name; })[0];
+          if (vals[name] && m in vals[name]) { y = vals[name][m]; lowerBetter = !agg.hib; }
+        } else if (col.indexOf('col:') === 0) {
+          var cell = tr.cells[+col.slice(4)];
+          if (cell && cell.hasAttribute('data-f')) {
+            var id = +cell.getAttribute('data-f');
+            y = value(id);
+            lowerBetter = isAsc(id);
+          }
+        }
+        if (y === null || !sizeTd) return;
+        var nameTd = tr.querySelector('td.mname');
+        points.push({ model: m, name: (nameTd && (nameTd.querySelector('a, span') || nameTd).textContent) || m,
+                      size: +sizeTd.getAttribute('data-size'), y: y });
+      });
+      window.drawSizeChart(t.tbl.id, { label: label, lowerBetter: !!lowerBetter, points: points });
+    }
   }
 
   // Hide figure wrappers whose tables are all empty, then empty sections.

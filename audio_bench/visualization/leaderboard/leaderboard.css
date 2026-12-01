@@ -116,6 +116,8 @@ details.chart-group > summary { cursor: pointer; color: var(--muted); font-weigh
 .ov-tbl th .sub { display: block; font-size: 11px; font-weight: 400; font-style: italic; color: var(--muted); }
 .ov-tbl td.mname { line-height: 1.25; }
 .ov-tbl td.info { font-size: 12.5px; }
+.ov-tbl td.wrap { white-space: normal; min-width: 64px; max-width: 150px; line-height: 1.25; }
+.ov-tbl td.wrap.languages { min-width: 160px; max-width: 200px; }  /* two lines at most */
 /* Score columns: same width (as on the Linagora ASR leaderboard), their names on several lines when needed */
 .ov-tbl th.score { white-space: normal; width: 78px; min-width: 78px; }
 /* Vertical line between the aggregates, the scores and the other columns */
@@ -195,3 +197,19 @@ thead { position: relative; z-index: 2; }  /* above the sticky rank column */
 th.sortable { cursor: pointer; user-select: none; }
 th.sortable:hover, th[aria-sort="ascending"] { color: var(--accent); }
 th[aria-sort="ascending"]::before { content: "▲ "; font-size: 10px; }
+th.sortable .metric-tip { cursor: inherit; }  /* the metric stays in the tooltip */
+
+/* Chart of the sorted column vs the model size (size_chart.js), as the "WER vs RTFx" chart of the Linagora ASR leaderboard */
+.size-chart { max-width: 900px; margin: 8px 0 32px; }
+.size-chart .chart-title { margin: 24px 0 8px; font-size: 17px; }
+.size-chart .chart { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 8px 0; }
+.size-chart svg { display: block; width: 100%; height: auto; font-size: 12px; }
+.size-chart .grid { stroke: var(--line); }
+.size-chart .axis text, .size-chart .axis-title { fill: var(--muted); }
+.size-chart .label { fill: var(--text); font-size: 12px; } .size-chart .label.muted { fill: var(--muted); }
+.size-chart .front-line { fill: none; stroke: var(--accent); stroke-width: 2; opacity: .45; }
+.size-chart .dot { stroke: var(--surface); stroke-width: 2; }
+.size-chart .dot.front { fill: var(--accent); } .size-chart .dot.other { fill: #a3a19b; }
+.size-chart .dot:hover { stroke: var(--text); }
+.size-chart .legend { margin: 12px 0 0; }
+.swatch.front { background: var(--accent); border-radius: 50%; } .swatch.other { background: #a3a19b; border-radius: 50%; }
