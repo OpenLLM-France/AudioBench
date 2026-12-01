@@ -142,7 +142,9 @@
     rows.forEach(function (tr) {
       var td = tr.querySelector('td.mname');
       if (!td) return;
-      var name = displayName(tr.getAttribute('data-model'));
+      var m = tr.getAttribute('data-model');
+      // Not renamed: the nickname of the model (data-short), without its note
+      var name = renames[m] || td.getAttribute('data-short') || m;
       // The note is shown in small under the name: keep its " (note)" suffix out of it.
       var note = td.querySelector('.mnote');
       if (note && name.endsWith(' (' + note.textContent + ')'))

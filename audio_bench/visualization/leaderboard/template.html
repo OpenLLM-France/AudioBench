@@ -12,10 +12,13 @@ __STYLES__
 <body>
 <main>
   <h1>French &amp; English Audio LLM Leaderboard</h1>
-  <div class="muted"><a href="https://github.com/OpenLLM-France/AudioBench">Source code</a> ·
+  <div class="muted" id="meta">By <a href="https://linagora.com" class="logo"><img src="__LOGO__" alt="LINAGORA" height="22"></a>__UPDATED__ ·
+    <a href="https://github.com/OpenLLM-France/AudioBench">github.com/OpenLLM-France/AudioBench</a> ·
     <a href="https://huggingface.co/datasets/OpenLLM-France/Luciole-Audio-Evaluation-Dataset">Evaluation datasets</a></div>
   <p class="intro">Multi-task benchmark of audio language models (ASR, translation, QA…), focused on French and English,
     with additional results in German, Spanish, Italian, Dutch, Portuguese and Arabic.</p>
+  <p class="intro muted">A suggestion, a question, or a competitive model to add? Please open an issue on
+    <a href="https://github.com/OpenLLM-France/AudioBench/issues">GitHub</a>.</p>
 
   <nav class="tabs" id="tabs">
 __NAV_ITEMS__
@@ -47,6 +50,9 @@ __NAV_ITEMS__
         </div>
       </details>
     </div>
+    <div class="group"><span class="group-label">Confidence intervals</span>
+      <span id="ci-toggle"><button type="button" data-v="0" aria-pressed="true" title="Hidden (shown when hovering over a score)">No</button>
+        <button type="button" data-v="1" aria-pressed="false" title="Half-width of the 95% confidence interval under each score">Yes</button></span></div>
   </div>
 
 __SECTIONS__

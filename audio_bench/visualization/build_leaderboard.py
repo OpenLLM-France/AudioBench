@@ -15,11 +15,14 @@ Usage examples:
 """
 
 import argparse
+import base64
 import html
 import json
 import os
 import re
+import subprocess
 from collections import Counter, defaultdict
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -124,20 +127,47 @@ def _model_note(m):
     return next((note for pattern, note in _MODEL_NOTES if pattern.search(m)), "")
 
 
+# Nickname of a model in the tables (as on the Linagora ASR leaderboard): its name without the
+# organization, and without what tells apart no other model here (version date, "-it", "-hf"...);
+# the full name is on hover and behind the link.
+_NICKNAMES = {
+    "Luciole-1B-Audio-1.0": "Luciole-1B-Audio",
+    "Luciole-8B-Audio-1.0": "Luciole-8B-Audio",
+    "Luciole-23B-Audio-1.0": "Luciole-23B-Audio",
+    "NVIDIA-Nemotron-3.5-Transcribe-30B-A4B": "Nemotron-3.5-Transcribe-30B",
+    "Qwen3-Omni-30B-A3B-Instruct": "Qwen3-Omni-30B",
+    "Qwen2-Audio-7B-Instruct": "Qwen2-Audio-7B",
+    "audio-flamingo-3-hf": "audio-flamingo-3",
+    "gemma-4-E2B-it": "gemma-4-E2B",
+    "gemma-4-E4B-it": "gemma-4-E4B",
+    "Voxtral-Mini-3B-2507": "Voxtral-Mini-3B",
+    "Voxtral-Small-24B-2507": "Voxtral-Small-24B",
+}
+
+
+def _nickname(name):
+    """Short display name of model *name* (see _NICKNAMES). The organization is kept when the rest
+    says too little alone (no "-" nor "_" in it)."""
+    short = name.split("/")[-1]
+    return _NICKNAMES.get(short, short if re.search(r"[-_]", short) else name)
+
+
 def _model_name_td(m):
-    """Render the model-name table cell, showing the model id on hover and
-    linking to the model's Hugging Face page when it has one."""
+    """Render the model-name table cell: its nickname, the full name (and model id) on hover,
+    linked to the model's Hugging Face page when it has one."""
     model_id = _MODEL_CHECKPOINT.get(m, m)
-    title_attr = f' title="{html.escape(model_id, quote=True)}"' if model_id != m else ""
     url = _model_hf_url(m)
     note = _model_note(m)
     # The note is shown under the name: a " (note)" suffix of the name would repeat it.
     base = m.removesuffix(f" ({note})") if note else m
-    name = (f'<a href="{html.escape(url, quote=True)}" target="_blank" rel="noopener">{base}</a>'
-            if url else f'<span>{base}</span>')
+    short = html.escape(_nickname(base))
+    full = base if model_id in (m, base) else f"{base}\n{model_id}"
+    name = (f'<a href="{html.escape(url, quote=True)}" target="_blank" rel="noopener">{short}</a>'
+            if url else f'<span>{short}</span>')
     if note:
         name += f'<br><small class="mnote">{html.escape(note)}</small>'
-    return f'<td class="mname left"{title_attr}>{name}</td>'
+    return (f'<td class="mname left" title="{html.escape(full, quote=True)}" '
+            f'data-short="{short}">{name}</td>')
 
 LOWER_IS_BETTER = {"wer"}
 ZERO_TO_ONE_RANGE = {"wer", "meteor", "acc"}
@@ -245,11 +275,12 @@ def _lang_sort_key(lang: str):
 
 
 MISSING_COLOR = "#f1f0ec"
+# Same as the Linagora ASR leaderboard: blue (better) / orange (worse), distinct with color blindness.
 RANK_COLORS = {
-    "first": "#5dade2",        # sky blue
-    "second": "#82e0aa",       # green
-    "last": "#e74c3c",         # bold red
-    "before_last": "#fdcb6e",  # amber
+    "first": "#5aa2d8",
+    "second": "#b3d3ee",
+    "last": "#f98b3e",
+    "before_last": "#fdc590",
 }
 
 # ---------------------------------------------------------------------------
@@ -1422,32 +1453,37 @@ def _render_table(tbl_id, models, aggregates, columns):
         title = f' title="{tip}"' if tip else ""
         return f"<td{attrs}{title}>{value}</td>"
 
+    # As on the Linagora ASR leaderboard: a vertical line before the aggregates, the scores and
+    # the model information (size), which comes after the scores.
+    sep = ' class="section-start"'
     top = ['<th rowspan="2" class="left">#</th>', '<th rowspan="2" class="left">Model</th>',
-           '<th rowspan="2">Size</th>',
-           f'<th colspan="{len(aggregates)}">Aggregation</th>']
-    bottom = [f"<th>{_AGG_META[a]['label']}</th>" for a in aggregates]
-    for key, header, _, subs in columns:
+           f'<th colspan="{len(aggregates)}"{sep}>Aggregation</th>']
+    bottom = [f"<th{sep if i == 0 else ''}>{_AGG_META[a]['label']}</th>" for i, a in enumerate(aggregates)]
+    # Score columns: same width, their names written on several lines when needed
+    for i, (key, header, _, subs) in enumerate(columns):
+        cls = ' class="score section-start"' if i == 0 else ' class="score"'
         if subs:
             grp = _slug(key)
-            top.append(f'<th rowspan="2">{header} <button class="toggle-btn" '
+            top.append(f'<th rowspan="2"{cls}>{header} <button class="toggle-btn" '
                        f'onclick="toggleCols(this,\'{tbl_id}\',\'{grp}\')">+</button></th>')
-            top += [f'<th rowspan="2" class="lang-col" data-group="{grp}">{h}</th>' for h, _ in subs]
+            top += [f'<th rowspan="2" class="score lang-col" data-group="{grp}">{h}</th>' for h, _ in subs]
         else:
-            top.append(f'<th rowspan="2">{header}</th>')
+            top.append(f'<th rowspan="2"{cls}>{header}</th>')
+    top.append(f'<th rowspan="2"{sep}>Size<br><span class="sub">parameters</span></th>')
 
-    lines = [f'<div class="scroll"><table class="ov-tbl" id="{tbl_id}">',
+    lines = [f'<div class="scroll"><table class="ov-tbl sticky-first" id="{tbl_id}">',
              "<thead><tr>" + "".join(top) + "</tr><tr>" + "".join(bottom) + "</tr></thead>",
              "<tbody>"]
     for m in models:
         lines.append(f'<tr data-model="{html.escape(m, quote=True)}">')
         lines.append('<td class="rank left"></td>')
         lines.append(_model_name_td(m))
-        lines.append(f"<td>{_extract_model_size(m)}</td>")
-        lines += [f'<td data-agg="{a}"></td>' for a in aggregates]
-        for key, _, cells, subs in columns:
-            lines.append(td(cells.get(m)))
+        lines += [f'<td data-agg="{a}"{sep if i == 0 else ""}></td>' for i, a in enumerate(aggregates)]
+        for i, (key, _, cells, subs) in enumerate(columns):
+            lines.append(td(cells.get(m), sep if i == 0 else ""))
             attrs = f' class="lang-col" data-group="{_slug(key)}"'
             lines += [td(sub_cells.get(m), attrs) for _, sub_cells in subs]
+        lines.append(f'<td class="info section-start">{_extract_model_size(m)}</td>')
         lines.append("</tr>")
     lines.append("</tbody></table></div>")
     return lines
@@ -1457,7 +1493,7 @@ def _rank_legend_html():
     """Colour legend of the 1st / 2nd / second to last / last cells."""
     items = [("first", "1st"), ("second", "2nd"), ("before_last", "Second to last"), ("last", "Last")]
     return (
-        '<div class="legend">'
+        '<div class="legend ranks">'
         + " ".join(f'<span><span class="swatch" style="background:{RANK_COLORS[key]}"></span>{label}</span>'
                    for key, label in items)
         + '</div>'
@@ -1723,15 +1759,34 @@ def _build_dual_summary_tables(task, metric, task_raw, agg_lang, agg_sub,
 # The page skeleton, its stylesheet and its scripts live in leaderboard/ as plain
 # files; build_html_report() inlines them so the report stays a single file.
 _LEADERBOARD_DIR = Path(__file__).parent / "leaderboard"
-_REPORT_SCRIPTS = ["tabs.js", "toggles.js", "tooltip.js", "experiment_filter.js", "table_engine.js", "png_export.js"]
+_REPORT_SCRIPTS = ["tabs.js", "toggles.js", "tooltip.js", "experiment_filter.js", "table_engine.js", "png_export.js",
+                   "sticky_tables.js"]
 
 
-def _render_template():
-    """Return the page skeleton with the stylesheet and scripts inlined."""
+def _last_commit_date(path):
+    """Date of the last commit that changed *path* (e.g. "1 Dec 2026"), or None (no git, no
+    commit, shallow clone without it)."""
+    try:
+        out = subprocess.run(["git", "log", "-1", "--format=%cI", "--", str(path)],
+                             capture_output=True, text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    if not out:
+        return None
+    date = datetime.fromisoformat(out)
+    return f"{date.day} {date:%b %Y}"
+
+
+def _render_template(results_folder=None):
+    """Return the page skeleton with the stylesheet, scripts, logo and update date inlined."""
     template = (_LEADERBOARD_DIR / "template.html").read_text(encoding="utf-8")
     css = (_LEADERBOARD_DIR / "leaderboard.css").read_text(encoding="utf-8")
     scripts = [(_LEADERBOARD_DIR / "js" / name).read_text(encoding="utf-8")
                for name in _REPORT_SCRIPTS]
+    logo = base64.b64encode((_LEADERBOARD_DIR / "linagora_logo.svg").read_bytes()).decode()
+    updated = _last_commit_date(results_folder) if results_folder else None
+    template = template.replace("__LOGO__", f"data:image/svg+xml;base64,{logo}")
+    template = template.replace("__UPDATED__", f" · Updated on {updated}" if updated else "")
     template = template.replace("__STYLES__", f"<style>\n{css}</style>")
     return template.replace(
         "__SCRIPTS__", "\n".join(f"<script>\n{js}</script>" for js in scripts))
@@ -1743,7 +1798,7 @@ def _slug(text):
 
 
 def build_html_report(collected_figures, output_path, default_off_datasets=(),
-                      default_off_models=()):
+                      default_off_models=(), results_folder=None):
     """Assemble a single HTML report from collected Plotly figures.
 
     Figures are grouped by category, with violin plots shown before tables
@@ -1796,8 +1851,6 @@ def build_html_report(collected_figures, output_path, default_off_datasets=(),
         tables = [it for it in items if it["chart_type"] == "table"]
 
         section_html = f'<section class="category" id="cat-{slug}" hidden>\n  <h2>{cat}</h2>\n'
-        if tables:
-            section_html += f'  {_rank_legend_html()}\n'
 
         for chart_label, chart_items in [("Tables", tables), ("Score Distributions", violins)]:
             if not chart_items:
@@ -1810,6 +1863,9 @@ def build_html_report(collected_figures, output_path, default_off_datasets=(),
                 if "raw_html" in it:
                     raw = _resolve_sym_tokens(it["raw_html"])
                     section_html += f'    <div class="figure-wrapper">{raw}</div>\n'
+                    # The colors of the ranks after the first table (as on the Linagora ASR leaderboard)
+                    if it is tables[0]:
+                        section_html += f'    {_rank_legend_html()}\n'
                 else:
                     fig_counter += 1
                     div_id = f"fig-{fig_counter}"
@@ -1825,7 +1881,7 @@ def build_html_report(collected_figures, output_path, default_off_datasets=(),
         section_html += '</section>'
         section_blocks.append(section_html)
 
-    html = _render_template().replace('__NAV_ITEMS__', '\n'.join(nav_lines))
+    html = _render_template(results_folder).replace('__NAV_ITEMS__', '\n'.join(nav_lines))
     html = html.replace('__SECTIONS__', '\n'.join(section_blocks))
     report_data = json.dumps({
         "nodes": _SYM_NODES,
@@ -2001,7 +2057,7 @@ def main():
 
     output_path = os.path.join(args.output_folder, "index.html")
     build_html_report(collector, output_path, default_off_datasets=default_off,
-                      default_off_models=default_off_models)
+                      default_off_models=default_off_models, results_folder=args.input_folder)
 
 
 if __name__ == "__main__":

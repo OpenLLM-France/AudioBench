@@ -12,16 +12,29 @@ main { max-width: 1680px; margin: 0 auto; padding: 32px 16px 64px; }
 h1 { margin: 0 0 4px; font-size: 26px; }
 .muted { color: var(--muted); }
 .intro { margin: 16px 0 0; max-width: 900px; }
+.intro.muted { margin-top: 6px; }
 small { font-size: 11px; opacity: .75; }
 
-/* Tabs: one per section (overviews, then tasks) */
-.tabs { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: center; margin-top: 24px;
-        border-bottom: 1px solid var(--line); }
-.tabs a { padding: 8px 2px; margin-bottom: -1px; color: var(--muted); text-decoration: none; font-weight: 600;
-          border-bottom: 2px solid transparent; }
-.tabs a:hover { color: var(--text); }
-.tabs a[aria-current="page"] { color: var(--accent); border-color: var(--accent); }
-.tabs .tab-sep { width: 1px; align-self: stretch; margin: 8px 0; background: var(--line); }
+#meta .logo img { height: 22px; width: auto; vertical-align: -6px; }
+
+/* Tabs (one per section: overviews, then tasks) drawn as folder tabs: the others grey and raised
+   on hover, the current one joined to the page */
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; margin-top: 24px; border-bottom: 2px solid var(--accent); }
+.tabs a { padding: 10px 18px; margin-bottom: -2px; font-size: 16px; font-weight: 600; text-decoration: none; color: var(--text);
+  background: #ecebe7; border: 1px solid var(--line); border-bottom: 2px solid var(--accent); border-radius: 8px 8px 0 0;
+  transition: background .15s, color .15s; }
+.tabs a:hover { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); color: var(--accent); }
+.tabs a[aria-current="page"] { background: var(--bg); color: var(--accent); border: 2px solid var(--accent); border-bottom-color: var(--bg); }
+.tabs a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tabs .tab-sep { width: 12px; }  /* between the overviews and the tasks */
+/* Narrow screens: the tabs on one line, scrolled sideways (no wrap breaking the folder look); the line
+   under them drawn inside, as the scroll would clip the overlap of the current tab */
+@media (max-width: 700px) {
+  .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; border-bottom: none; box-shadow: inset 0 -2px 0 var(--accent); }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs a { flex: none; margin-bottom: 0; padding: 8px 12px; font-size: 14px; }
+  .tabs .tab-sep { flex: none; width: 4px; }
+}
 
 /* Controls row: language pills + dataset / model dropdowns */
 .controls { display: flex; flex-wrap: wrap; gap: 10px 32px; margin: 24px 0 12px; align-items: center; }
@@ -86,16 +99,27 @@ details.chart-group > summary { cursor: pointer; color: var(--muted); font-weigh
   border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 
 .legend { display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; margin: 0 0 12px; }
+.legend.ranks { margin: -12px 0 24px; }  /* right under the table */
 .swatch { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 2px; vertical-align: -1px; }
 
 /* Score tables */
 /* The card hugs its table (columns sized to their content), scrolling when wider than the page. */
-.scroll { width: fit-content; max-width: 100%; overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.scroll, .scroll-wrap { width: fit-content; max-width: 100%; }
+.scroll { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
 .ov-tbl { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
-.ov-tbl th, .ov-tbl td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+/* Rows as on the Linagora ASR leaderboard: little space above and below, the name of the model and its note close */
+.ov-tbl th, .ov-tbl td { padding: 5px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.ov-tbl th { padding-top: 8px; padding-bottom: 8px; }
 .ov-tbl tbody tr:last-child td { border-bottom: none; }
-.ov-tbl th { font-size: 13px; vertical-align: bottom; font-weight: 700; }
+.ov-tbl th { font-size: 12px; vertical-align: bottom; font-weight: 700; }
 .ov-tbl th[colspan] { text-align: center; color: var(--muted); }
+.ov-tbl th .sub { display: block; font-size: 11px; font-weight: 400; font-style: italic; color: var(--muted); }
+.ov-tbl td.mname { line-height: 1.25; }
+.ov-tbl td.info { font-size: 12.5px; }
+/* Score columns: same width (as on the Linagora ASR leaderboard), their names on several lines when needed */
+.ov-tbl th.score { white-space: normal; width: 78px; min-width: 78px; }
+/* Vertical line between the aggregates, the scores and the other columns */
+.ov-tbl th.section-start, .ov-tbl td.section-start { border-left: 2px solid #a3a19b; }
 .ov-tbl .left { text-align: left; }
 .ov-tbl td.rank { color: var(--muted); }
 .ov-tbl td.mname { font-weight: 500; }
@@ -110,7 +134,9 @@ details.chart-group > summary { cursor: pointer; color: var(--muted); font-weigh
 .ov-tbl .toggle-btn { margin-left: 4px; font-size: 11px; line-height: 1; padding: 2px 5px; color: var(--muted);
                       vertical-align: 1px; }
 .ov-tbl .toggle-btn:hover { color: var(--accent); border-color: var(--accent); }
-.ci { font-size: 11px; opacity: .65; }
+/* Confidence interval: second line under the score, hidden by default (in the tooltip of the score) */
+.ci { display: none; font-size: 11px; line-height: 1.2; opacity: .75; }
+body.show-ci .ci { display: block; }
 
 td.mname { cursor: text; }
 td.mname .mnote { color: var(--muted); font-weight: 400; font-size: 11px; }
@@ -136,3 +162,31 @@ td.mname .mnote { color: var(--muted); font-weight: 400; font-size: 11px; }
 #celltip .ct-k { color: var(--muted); white-space: nowrap; }
 #celltip .ct-v { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #celltip .ct-r { color: var(--muted); white-space: nowrap; }
+
+/* Sticky header, first columns and scrollbar of the tables (sticky_tables.js), as on the Linagora ASR leaderboard */
+/* Horizontal scrollbar of the wide tables, stuck to the bottom of the window while the table is
+   on screen (stickyScrollbar()); it replaces the table's own, at the far end of long tables */
+.scroll-wrap > .scroll { scrollbar-width: none; }
+.scroll-wrap > .scroll::-webkit-scrollbar { display: none; }
+/* Drawn by the page, not the browser: the system's overlay scrollbars stay thin until hovered */
+.sticky-scrollbar { position: sticky; bottom: 0; z-index: 2; padding: 4px 0; background: var(--bg); }
+.sticky-scrollbar .track { position: relative; height: 14px; background: var(--line); border-radius: 7px; cursor: pointer; }
+.sticky-scrollbar .thumb { position: absolute; top: 2px; bottom: 2px; min-width: 40px; background: #8a8883; border-radius: 5px; cursor: grab; touch-action: none; }
+.sticky-scrollbar .thumb:hover, .sticky-scrollbar .thumb.dragging { background: var(--accent); }
+.sticky-scrollbar .thumb.dragging { cursor: grabbing; }
+/* Header row stuck to the top of the window while its table is on screen (stickyHeader()): moved
+   by a transform, the tables' horizontal scroll container stopping position: sticky */
+thead.stuck th { background: var(--surface); box-shadow: 0 1px 0 var(--line), 0 2px 6px rgba(0,0,0,.06); }
+thead { position: relative; z-index: 2; }  /* above the sticky rank column */
+/* First two columns (#, Model) kept on screen when the table scrolls horizontally; only the first on small screens.
+   Header: the cells of its first row (a second row only has test sets) */
+.sticky-first { --first-width: 38px; }
+.sticky-first thead tr:first-child > :nth-child(-n+2), .sticky-first tbody td:nth-child(-n+2) {
+  position: sticky; z-index: 1; background: var(--surface); }
+.sticky-first thead tr:first-child > :first-child, .sticky-first tbody td:first-child {
+  left: 0; box-sizing: border-box; width: var(--first-width); min-width: var(--first-width); max-width: var(--first-width); }
+.sticky-first thead tr:first-child > :nth-child(2), .sticky-first tbody td:nth-child(2) { left: var(--first-width); box-shadow: inset -1px 0 0 var(--line); }
+@media (max-width: 700px) {
+  .sticky-first thead tr:first-child > :nth-child(2), .sticky-first tbody td:nth-child(2) { position: static; box-shadow: none; }
+  .sticky-first thead tr:first-child > :first-child, .sticky-first tbody td:first-child { box-shadow: inset -1px 0 0 var(--line); }
+}

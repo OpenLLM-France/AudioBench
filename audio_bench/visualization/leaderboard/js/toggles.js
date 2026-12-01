@@ -29,3 +29,16 @@ function toggleSumView(id, view) {
     btns[1].classList.add('active');
   }
 }
+
+// Confidence intervals under the scores: hidden by default (they stay in the tooltip of each
+// score), as on the Linagora ASR leaderboard.
+(function () {
+  var group = document.getElementById('ci-toggle');
+  if (!group) return;
+  group.addEventListener('click', function (e) {
+    var btn = e.target.closest('button');
+    if (!btn) return;
+    group.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', String(b === btn)); });
+    document.body.classList.toggle('show-ci', btn.getAttribute('data-v') === '1');
+  });
+})();
