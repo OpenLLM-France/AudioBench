@@ -15,6 +15,8 @@ results in German, Spanish, Italian, Dutch, Portuguese and Arabic.
 
 A suggestion, a question, or a competitive model to add? Please open an [issue on GitHub](https://github.com/OpenLLM-France/AudioBench/issues).
 
+For a more extensive benchmark of speech recognition (more models and test sets, speed), see the [Open French-Centric ASR Leaderboard](https://linagora-labs.github.io/asr_benchmark/).
+
 This repository is OpenLLM-France's fork of [AudioBench](https://github.com/AudioLLMs/AudioBench)
 (Wang et al., NAACL 2025). It is used to evaluate the
 [Luciole audio models](https://huggingface.co/OpenLLM-France/Luciole-8B-Audio-1.0) and adds:
